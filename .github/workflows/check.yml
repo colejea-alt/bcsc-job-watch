@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "0 11-23,0-2 * * *"  # hourly, about 7am-9pm Indiana time (cron is UTC; covers EST and EDT)
   workflow_dispatch:              # "Run workflow" button for a manual check
+    inputs:
+      test_push:
+        description: "Also send a test phone alert"
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
@@ -23,6 +28,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check the job board
         run: python3 bcsc_jobs.py --test && python3 bcsc_jobs.py
+      - name: Send test alert
+        if: ${{ inputs.test_push }}
+        run: python3 -c "import bcsc_jobs as b; b.notify('BCSC job watch test', 'Cloud alerts are working.', 'https://colejea-alt.github.io/bcsc-job-watch/')"
       - name: Save snapshot and history
         run: |
           date '+%Y-%m-%d %H:%M' > data/last_check.txt  # a commit every run also stops GitHub pausing the schedule
