@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCSC job watch</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface-1: #ffffff; --border: #e4e4e0;
+  --text-primary: #191919; --text-secondary: #666666; --grid: #ececea;
+  --series-1: #257de0; --series-2: #f47230; --muted: #9a9a96; --star: #b07800;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111111; --surface-1: #191919; --border: #2c2c2c;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #262626;
+    --series-1: #338ced; --series-2: #e76624; --muted: #6f6f6c; --star: #f2b84a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text-primary);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+.sub, .note { color: var(--text-secondary); font-size: 13px; }
+a { color: var(--series-1); }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.tile .label { color: var(--text-secondary); font-size: 13px; }
+.tile .value { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.chart { position: relative; height: 220px; }
+.chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.axis text { fill: var(--text-secondary); font-size: 11px; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: -4px 0 8px; }
+.legend i, .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 12px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.15); display: none; z-index: 5; white-space: nowrap; }
+.controls { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.controls input[type=search] { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface-1); color: var(--text-primary); font: inherit; width: 240px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--text-secondary); font-weight: 500; border-bottom: 1px solid var(--border); padding: 6px 8px; }
+td { border-bottom: 1px solid var(--grid); padding: 7px 8px; vertical-align: top; }
+td.nowrap { white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.star { color: var(--star); }
+.controls select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); font: inherit; max-width: 220px; }
+th button { all: unset; cursor: pointer; white-space: nowrap; }
+th button:focus-visible, tr.job:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+th button::after { content: " ↕"; color: var(--muted); }
+th[aria-sort=ascending] button::after { content: " ↑"; color: var(--text-primary); }
+th[aria-sort=descending] button::after { content: " ↓"; color: var(--text-primary); }
+th[aria-sort] { color: var(--text-primary); }
+tr.job { cursor: pointer; }
+tr.job:hover td { background: color-mix(in srgb, var(--series-1) 6%, transparent); }
+tr.job td:nth-child(2) { color: var(--series-1); font-weight: 500; }
+tr.job .chev { display: inline-block; width: 12px; color: var(--muted); transition: transform .15s; }
+tr.job[aria-expanded=true] .chev { transform: rotate(90deg); }
+tr.detail > td { background: var(--bg); padding: 16px 18px 20px; }
+.meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 18px; margin-bottom: 14px; }
+.meta div span { display: block; color: var(--text-secondary); font-size: 12px; }
+.desc { white-space: pre-wrap; max-width: 78ch; line-height: 1.55; }
+.btn { display: inline-block; padding: 6px 12px; border-radius: 6px; background: var(--series-1); color: #fff; text-decoration: none; font-weight: 500; margin-bottom: 14px; }
+.tablewrap { overflow-x: auto; }
+.tablewrap table { min-width: 680px; }
+.empty { color: var(--text-secondary); padding: 18px 8px; }
+.section { margin-bottom: 12px; }
+@media (max-width: 760px) { .tiles { grid-template-columns: repeat(2, 1fr); } .charts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>BCSC job watch</h1>
+    <div class="sub" id="updated"></div>
+  </header>
+  <div class="tiles" id="tiles"></div>
+  <div class="charts">
+    <div class="card"><h2>Open postings over time</h2><div class="chart" id="line"></div></div>
+    <div class="card"><h2>New vs. removed, by week</h2>
+      <div class="legend"><span><i style="background:var(--series-1)"></i>New</span><span><i style="background:var(--series-2)"></i>Removed</span></div>
+      <div class="chart" id="bars" style="height:196px"></div></div>
+  </div>
+  <div class="card section">
+    <h2>Open now</h2>
+    <div class="controls">
+      <label><input type="checkbox" id="fitOnly"> ⭐ Her fit only</label>
+      <input type="search" id="q" placeholder="Search titles and descriptions" aria-label="Search postings">
+      <select id="fCat" aria-label="Filter by category"><option value="">All categories</option></select>
+      <select id="fLoc" aria-label="Filter by location"><option value="">All locations</option></select>
+      <select id="fAge" aria-label="Filter by date posted"><option value="">Any posting date</option><option value="7">Posted in last 7 days</option><option value="30">Posted in last 30 days</option></select>
+      <span class="note" id="shown"></span>
+    </div>
+    <p class="note" style="margin:0 0 8px">Click a column name to sort. Click a row to read the full posting.</p>
+    <div class="tablewrap"><table><thead><tr id="jobHead"></tr></thead>
+    <tbody id="jobs"></tbody></table></div>
+  </div>
+  <div class="card section">
+    <h2>Activity log</h2>
+    <div class="tablewrap"><table><thead><tr><th>Checked</th><th>Event</th><th>Position</th><th>Location</th><th>What changed</th></tr></thead>
+    <tbody id="events"></tbody></table></div>
+  </div>
+  <p class="note">⭐ = certified teaching jobs and ESL / K-1 titles. Aides, subs, coaches and support roles are not starred. Data: BCSC AppliTrack board (internal view), checked hourly 7am–9pm while the Mac is awake.</p>
+</main>
+<div id="tip"></div>
+<script>
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const svgEl = (tag, attrs = {}) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const parseCheck = s => new Date(s.replace(" ", "T"));
+const parseUS = s => { const m = /^(\d+)\/(\d+)\/(\d{4})$/.exec(s || ""); return m ? new Date(+m[3], m[1] - 1, +m[2]) : null; };
+const fmtDay = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const now = parseCheck(DATA.updated);
+const DAY = 864e5;
+const tip = $("tip");
+const showTip = (ev, html) => { tip.innerHTML = html; tip.style.display = "block";
+  const r = tip.getBoundingClientRect(); let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14; if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px"; };
+const hideTip = () => tip.style.display = "none";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const events = DATA.events.filter(e => e.event !== "BASELINE");
+const since = DATA.events.length ? parseCheck(DATA.events[0].checked_at) : now;
+$("updated").textContent = `Last checked ${now.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · tracking since ${fmtDay(since)}`;
+
+// Tiles
+const last30 = events.filter(e => now - parseCheck(e.checked_at) <= 30 * DAY);
+const count = k => last30.filter(e => e.event === k).length;
+[["Open now", DATA.jobs.length], ["⭐ Her fit, open now", DATA.jobs.filter(j => j.star).length],
+ ["New, last 30 days", count("NEW")], ["Removed, last 30 days", count("REMOVED")]].forEach(([label, v]) => {
+  const t = el("div", { class: "card tile" }); t.append(el("div", { class: "label" }, label), el("div", { class: "value" }, v)); $("tiles").append(t); });
+
+// Open-count series: baseline count, then +1 per NEW and -1 per REMOVED at each check time.
+function openSeries() {
+  const byTime = new Map();
+  for (const e of DATA.events) {
+    const d = e.event === "BASELINE" || e.event === "NEW" ? 1 : e.event === "REMOVED" ? -1 : 0;
+    byTime.set(e.checked_at, (byTime.get(e.checked_at) || 0) + d);
+  }
+  let n = 0; const pts = [...byTime.keys()].sort().map(t => ({ t: parseCheck(t), v: (n += byTime.get(t)) }));
+  if (!pts.length || pts[pts.length - 1].t < now) pts.push({ t: now, v: DATA.jobs.length });
+  return pts;
+}
+
+function frame(box, h) {
+  const W = box.clientWidth, H = h || box.clientHeight, m = { l: 34, r: 12, t: 8, b: 24 };
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }); box.append(svg);
+  return { svg, W, H, m, iw: W - m.l - m.r, ih: H - m.t - m.b };
+}
+function yAxis(f, max) {
+  const step = Math.max(1, Math.ceil(max / 4 / 5) * 5 || 1), top = Math.max(step, Math.ceil(max / step) * step);
+  const y = v => f.m.t + f.ih - (v / top) * f.ih; const g = svgEl("g", { class: "axis" });
+  for (let v = 0; v <= top; v += step) {
+    g.append(svgEl("line", { class: "gridline", x1: f.m.l, x2: f.W - f.m.r, y1: y(v), y2: y(v) }));
+    const t = svgEl("text", { x: f.m.l - 6, y: y(v) + 4, "text-anchor": "end" }); t.textContent = v; g.append(t);
+  }
+  f.svg.append(g); return y;
+}
+
+function lineChart() {
+  const box = $("line"), pts = openSeries(), f = frame(box);
+  f.svg.setAttribute("aria-label", `Open postings over time, now ${DATA.jobs.length}`);
+  const t0 = Math.min(+pts[0].t, +now - 14 * DAY), t1 = +now;
+  const x = t => f.m.l + ((+t - t0) / (t1 - t0)) * f.iw;
+  const y = yAxis(f, Math.max(...pts.map(p => p.v)) * 1.1);
+  const ax = svgEl("g", { class: "axis" });
+  for (let i = 0; i <= 3; i++) { const t = new Date(t0 + (t1 - t0) * i / 3); const tx = svgEl("text", { x: x(t), y: f.H - 6, "text-anchor": i === 0 ? "start" : i === 3 ? "end" : "middle" }); tx.textContent = fmtDay(t); ax.append(tx); }
+  f.svg.append(ax);
+  // Step line: the count holds until the next check that changed it.
+  let d = `M${x(pts[0].t)},${y(pts[0].v)}`;
+  for (let i = 1; i < pts.length; i++) d += `H${x(pts[i].t)}V${y(pts[i].v)}`;
+  f.svg.append(svgEl("path", { d, fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  const last = pts[pts.length - 1];
+  f.svg.append(svgEl("circle", { cx: x(last.t), cy: y(last.v), r: 4, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 }));
+  if (pts.length <= 2) { const n = svgEl("text", { x: f.m.l + f.iw / 2, y: f.m.t + 16, "text-anchor": "middle", fill: "var(--text-secondary)", "font-size": 12 }); n.textContent = "Tracking just started. The line fills in as checks run."; f.svg.append(n); }
+  const cross = svgEl("line", { stroke: "var(--muted)", "stroke-width": 1, y1: f.m.t, y2: f.m.t + f.ih, visibility: "hidden" });
+  const hit = svgEl("rect", { x: f.m.l, y: f.m.t, width: f.iw, height: f.ih, fill: "transparent" });
+  f.svg.append(cross, hit);
+  hit.addEventListener("mousemove", ev => {
+    const r = f.svg.getBoundingClientRect(), tx = t0 + ((ev.clientX - r.left) * f.W / r.width - f.m.l) / f.iw * (t1 - t0);
+    let p = pts[0]; for (const q of pts) if (+q.t <= tx) p = q;
+    cross.setAttribute("x1", x(Math.max(t0, tx))); cross.setAttribute("x2", x(Math.max(t0, tx))); cross.setAttribute("visibility", "visible");
+    showTip(ev, `<b>${p.v}</b> open<br><span style="color:var(--text-secondary)">as of ${esc(p.t.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}</span>`);
+  });
+  hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+}
+
+function barPath(x, y, w, h, r) { r = Math.min(r, w / 2, h); return h <= 0 ? "" :
+  `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+
+function barChart() {
+  const box = $("bars"), f = frame(box);
+  const monday = d => { const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return m; };
+  const weeks = []; for (let i = 11; i >= 0; i--) weeks.push(new Date(+monday(now) - i * 7 * DAY));
+  const data = weeks.map(w => ({ w, NEW: 0, REMOVED: 0 }));
+  for (const e of events) { const wk = data.find(d => +d.w === +monday(parseCheck(e.checked_at))); if (wk && e.event in wk) wk[e.event]++; }
+  f.svg.setAttribute("aria-label", "Postings added and removed per week, last 12 weeks");
+  const y = yAxis(f, Math.max(4, ...data.map(d => Math.max(d.NEW, d.REMOVED))));
+  const slot = f.iw / data.length, bw = Math.min(14, (slot - 8) / 2);
+  const ax = svgEl("g", { class: "axis" });
+  data.forEach((d, i) => {
+    const cx = f.m.l + slot * i + slot / 2;
+    [["NEW", "var(--series-1)", cx - bw - 1], ["REMOVED", "var(--series-2)", cx + 1]].forEach(([k, c, bx]) => {
+      if (d[k]) f.svg.append(svgEl("path", { d: barPath(bx, y(d[k]), bw, y(0) - y(d[k]), 4), fill: c }));
+    });
+    const hit = svgEl("rect", { x: f.m.l + slot * i, y: f.m.t, width: slot, height: f.ih, fill: "transparent" });
+    hit.addEventListener("mousemove", ev => showTip(ev, `Week of ${esc(fmtDay(d.w))}<br><span class="dot" style="background:var(--series-1)"></span>New <b>${d.NEW}</b><br><span class="dot" style="background:var(--series-2)"></span>Removed <b>${d.REMOVED}</b>`));
+    hit.addEventListener("mouseleave", hideTip); f.svg.append(hit);
+    if (i % 3 === 0 || i === data.length - 1) { const t = svgEl("text", { x: cx, y: f.H - 6, "text-anchor": "middle" }); t.textContent = fmtDay(d.w); ax.append(t); }
+  });
+  f.svg.append(ax);
+  if (!events.length) { const n = svgEl("text", { x: f.m.l + f.iw / 2, y: f.m.t + 16, "text-anchor": "middle", fill: "var(--text-secondary)", "font-size": 12 }); n.textContent = "No changes since tracking started."; f.svg.append(n); }
+}
+
+// Openings table: sortable columns, filters, rows that expand to the full posting.
+const age = j => j.postedD ? Math.max(0, Math.floor((now - j.postedD) / DAY)) : null;
+const jobs = DATA.jobs.map(j => ({ ...j, postedD: parseUS(j.posted), closingD: parseUS(j.closing), cat: j.type.split("/")[0].trim() }));
+const COLS = [
+  { key: "star", label: "⭐", get: j => j.star ? 1 : 0 },
+  { key: "title", label: "Position", get: j => j.title.toLowerCase() },
+  { key: "cat", label: "Category", get: j => j.cat.toLowerCase() },
+  { key: "location", label: "Location", get: j => j.location.toLowerCase() },
+  { key: "posted", label: "Posted", get: j => j.postedD ? +j.postedD : null },
+  // Real dates sort first; "Open until filled" / "TBD" sort after them.
+  { key: "closing", label: "Closing", get: j => j.closingD ? +j.closingD : j.closing ? "~" + j.closing.toLowerCase() : null },
+  { key: "age", label: "Days open", get: age, num: true },
+];
+let sort = { key: "star", dir: -1 }; const open = new Set();
+function fillSelect(id, values) { const s = $(id); [...new Set(values)].filter(Boolean).sort().forEach(v => s.append(el("option", { value: v }, v))); }
+fillSelect("fCat", jobs.map(j => j.cat)); fillSelect("fLoc", jobs.map(j => j.location));
+function renderHead() {
+  const h = $("jobHead"); h.replaceChildren();
+  for (const c of COLS) {
+    const th = el("th", c.num ? { class: "num" } : {}), b = el("button", { type: "button" }, c.label);
+    if (c.key === "star") b.setAttribute("aria-label", "Her fit");
+    if (sort.key === c.key) th.setAttribute("aria-sort", sort.dir > 0 ? "ascending" : "descending");
+    b.addEventListener("click", () => { sort = sort.key === c.key ? { key: c.key, dir: -sort.dir } : { key: c.key, dir: ["posted", "age", "star"].includes(c.key) ? -1 : 1 }; renderJobs(); });
+    th.append(b); h.append(th);
+  }
+}
+function cmp(a, b) {
+  const g = COLS.find(c => c.key === sort.key).get, x = g(a), y = g(b);
+  if (x === y) return (b.postedD || 0) - (a.postedD || 0);
+  if (x == null) return 1; if (y == null) return -1;  // blanks last either way
+  return (typeof x === typeof y ? (x < y ? -1 : 1) : (typeof x === "number" ? -1 : 1)) * sort.dir;
+}
+function detailRow(j) {
+  const td = el("td", { colspan: COLS.length }), meta = el("div", { class: "meta" });
+  [["Position type", j.type], ["Location", j.location], ["Date posted", j.posted], ["Date available", j.available || "—"],
+   ["Closing date", j.closing || "—"], ["Job ID", j.id]].forEach(([k, v]) => { const d = el("div"); d.append(el("span", {}, k), document.createTextNode(v)); meta.append(d); });
+  td.append(meta, el("a", { class: "btn", href: j.link, target: "_blank", rel: "noopener" }, "Open on AppliTrack to apply ↗"),
+    el("div", { class: "desc" }, j.details || "No description posted."));
+  const tr = el("tr", { class: "detail", id: `d${j.id}` }); tr.append(td); return tr;
+}
+function renderJobs() {
+  renderHead();
+  const q = $("q").value.trim().toLowerCase(), fit = $("fitOnly").checked, cat = $("fCat").value, loc = $("fLoc").value, maxAge = +$("fAge").value;
+  const rows = jobs.filter(j => (!fit || j.star) && (!cat || j.cat === cat) && (!loc || j.location === loc)
+    && (!maxAge || (age(j) != null && age(j) <= maxAge))
+    && (!q || `${j.title} ${j.type} ${j.location} ${j.details}`.toLowerCase().includes(q))).sort(cmp);
+  const tb = $("jobs"); tb.replaceChildren();
+  for (const j of rows) {
+    const isOpen = open.has(j.id), tr = el("tr", { class: "job", tabindex: 0, "aria-expanded": isOpen, "aria-controls": `d${j.id}` }), t = el("td");
+    t.append(el("span", { class: "chev", "aria-hidden": "true" }, "▸"), document.createTextNode(" " + j.title));
+    tr.append(el("td", { class: "star" }, j.star ? "⭐" : ""), t, el("td", {}, j.cat), el("td", {}, j.location),
+      el("td", { class: "nowrap" }, j.posted), el("td", {}, j.closing || "—"), el("td", { class: "num" }, age(j) ?? "—"));
+    const toggle = () => { open.has(j.id) ? open.delete(j.id) : open.add(j.id); renderJobs(); document.querySelector(`tr[aria-controls="d${j.id}"]`)?.focus(); };
+    tr.addEventListener("click", toggle);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    tb.append(tr); if (isOpen) tb.append(detailRow(j));
+  }
+  if (!rows.length) { const tr = el("tr"); tr.append(el("td", { colspan: COLS.length, class: "empty" }, "No postings match these filters.")); tb.append(tr); }
+  $("shown").textContent = `${rows.length} of ${jobs.length} shown`;
+}
+["q", "fitOnly", "fCat", "fLoc", "fAge"].forEach(id => $(id).addEventListener(id === "q" ? "input" : "change", renderJobs));
+
+// Activity log
+function renderEvents() {
+  const tb = $("events"), color = { NEW: "var(--series-1)", REMOVED: "var(--series-2)", CHANGED: "var(--muted)" };
+  const label = { NEW: "New", REMOVED: "Removed", CHANGED: "Changed" };
+  for (const e of [...events].reverse().slice(0, 100)) {
+    const tr = el("tr"), ev = el("td", { class: "nowrap" }), dot = el("span", { class: "dot", style: `background:${color[e.event]}` }), pos = el("td");
+    ev.append(dot, document.createTextNode(label[e.event] || e.event));
+    if (e.star) pos.append(el("span", { class: "star" }, "⭐ "));
+    pos.append(el("a", { href: e.link, target: "_blank", rel: "noopener" }, e.title));
+    tr.append(el("td", { class: "nowrap" }, parseCheck(e.checked_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })), ev, pos, el("td", {}, e.location), el("td", { class: "note" }, e.details));
+    tb.append(tr);
+  }
+  if (!events.length) { const tr = el("tr"); tr.append(el("td", { colspan: 5, class: "empty" }, `No changes yet. Tracking since ${fmtDay(since)}; new, changed and removed postings will appear here.`)); tb.append(tr); }
+}
+
+lineChart(); barChart(); renderJobs(); renderEvents();
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { $("line").replaceChildren(); $("bars").replaceChildren(); lineChart(); barChart(); }, 150); });
+</script>
+</body>
+</html>

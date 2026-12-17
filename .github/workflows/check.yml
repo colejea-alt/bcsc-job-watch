@@ -1,0 +1,40 @@
+name: Check BCSC jobs
+on:
+  schedule:
+    - cron: "0 11-23,0-2 * * *"  # hourly, about 7am-9pm Indiana time (cron is UTC; covers EST and EDT)
+  workflow_dispatch:              # "Run workflow" button for a manual check
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: check
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      TZ: America/Indiana/Indianapolis
+      BCSC_NTFY_TOPIC: ${{ secrets.BCSC_NTFY_TOPIC }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the job board
+        run: python3 bcsc_jobs.py --test && python3 bcsc_jobs.py
+      - name: Save snapshot and history
+        run: |
+          date '+%Y-%m-%d %H:%M' > data/last_check.txt  # a commit every run also stops GitHub pausing the schedule
+          git config user.name "bcsc-job-watch"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git commit -q -m "Check $(cat data/last_check.txt)" && git push -q
+      - name: Build site
+        run: mkdir site && cp dashboard.html site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
